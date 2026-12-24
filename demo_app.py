@@ -17,6 +17,7 @@ from pydantic import BaseModel
 from typing import Optional
 from chaos_middleware import ChaosMiddleware
 import logging
+from fastapi import HTTPException
 logger = logging.getLogger(__name__)
 
 app = FastAPI(
@@ -242,6 +243,25 @@ async def get_recommendations(user_id: int):
 
 @app.get("/crash")
 async def crash():
-    data = None
-    title = data["title"]  # Throws TypeError
-    return {"ok": True}
+    try:
+        data = None
+        # Check if data is valid before accessing keys to prevent TypeError
+        if data is None:
+            raise HTTPException(
+                status_code=500, 
+                detail="Internal logic error: data source is null"
+            )
+        
+        title = data["title"]
+        return {"ok": True}
+    except HTTPException:
+        # Re-raise FastAPI HTTPExceptions so they aren't caught by the generic Exception block
+        raise
+    except Exception as e:
+        # Log the actual error for internal debugging
+        logger.exception(f"Unhandled exception in /crash endpoint: {str(e)}")
+        # Return a sanitized error to the user to avoid leaking internal implementation details
+        raise HTTPException(
+            status_code=500,
+            detail="An unexpected error occurred while processing your request."
+        )
